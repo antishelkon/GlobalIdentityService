@@ -1,6 +1,6 @@
 ﻿using GlobalIdentityService.Data;
 
-namespace GlobalIdentityService.Dto
+namespace GlobalIdentityService.Services
 {
     public class UserSecurityAuditService
     {

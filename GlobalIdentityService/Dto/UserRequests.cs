@@ -13,4 +13,8 @@
         string? Username = null,
         string? Bio = null,
         string? DisplayName = null);
+    public record ChangePasswordRequest(
+        string OldPassword,
+        string NewPassword
+        );
 }

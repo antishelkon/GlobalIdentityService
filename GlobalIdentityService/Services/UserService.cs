@@ -24,11 +24,13 @@ namespace GlobalIdentityService.Services
             _userSecurityAuditService = userSecurityAuditService;
         }
 
-        private async Task<User> GetByIdAsync(long id, CancellationToken cancellationToken)
+        private async Task<User> GetByIdAsync(long id, CancellationToken cancellationToken, bool includeDeleted = false)
         {
             User? user = await _identityDbContext.Users.FirstOrDefaultAsync(u => u.Id == id, cancellationToken);
             if (user is null)
                 throw new NotFoundException(ResourceName, "id", id.ToString());
+            if(user.Status == "Deleted" && !includeDeleted)
+                throw new ValidationException(ResourceName, "User is deleted");
             return user;
         }
 
@@ -78,16 +80,19 @@ namespace GlobalIdentityService.Services
             try
             {
                 await _identityDbContext.SaveChangesAsync(cancellationToken);
+                //_userSecurityAuditService.AddRecord()
             }
             catch (DbUpdateException ex) when (DatabaseErrors.IsUniqueViolation(ex, "uq_users_username") ||
                 DatabaseErrors.IsUniqueViolation(ex, "ux_users_username_lower"))
             {
                 throw new AlreadyExistsException(ResourceName, [("username", createUserRequest.Username)], ex);
+                //_userSecurityAuditService.AddRecord()
             }
             catch (DbUpdateException ex) when (DatabaseErrors.IsUniqueViolation(ex, "uq_users_email") ||
                 DatabaseErrors.IsUniqueViolation(ex, "ux_users_email_lower"))
             {
                 throw new AlreadyExistsException(ResourceName, [("email", createUserRequest.Email)], ex);
+                //_userSecurityAuditService.AddRecord()
             }
 
             _logger.LogInformation("User {userId} created", user.Id);
@@ -121,7 +126,7 @@ namespace GlobalIdentityService.Services
             if (patchUserRequest.Username is not null)
                 FieldValidation.ValidateNoWhiteSpaces(patchUserRequest.Username, "username");
 
-            User? user = await GetByIdAsync(id, cancellationToken);
+            User user = await GetByIdAsync(id, cancellationToken);
 
             user.Username = patchUserRequest.Username ?? user.Username;
             if(patchUserRequest.DisplayName is not null)
@@ -136,12 +141,63 @@ namespace GlobalIdentityService.Services
             try
             {
                 await _identityDbContext.SaveChangesAsync(cancellationToken);
+                //_userSecurityAuditService.AddRecord()
             }
             catch (DbUpdateException ex) when (DatabaseErrors.IsUniqueViolation(ex, "uq_users_username") ||
                 DatabaseErrors.IsUniqueViolation(ex, "ux_users_username_lower"))
             {
                 throw new AlreadyExistsException(ResourceName, [("username", user.Username)], ex);
+                //_userSecurityAuditService.AddRecord()
             }
         }
+        public async Task DeleteUserAsync(long id, CancellationToken cancellationToken)
+        {
+            _logger.LogDebug("Starting user deleting for user {id}", id);
+
+            User user = await GetByIdAsync(id, cancellationToken);
+
+            user.Status = "Deleted";
+            user.UpdatedAt = DateTime.UtcNow;
+
+            //_userSecurityAuditService.AddRecord()
+            await _identityDbContext.SaveChangesAsync(cancellationToken);
+            //_userSecurityAuditService.AddRecord()
+            //await _sessionService.RevokeAllAsync(user.Id, cancellationToken);
+
+            _logger.LogInformation("User {userId} deleted", user.Id);
+        }
+        public async Task ChangePasswordAsync(long id, ChangePasswordRequest changePasswordRequest, CancellationToken cancellationToken)
+        {
+            ArgumentNullException.ThrowIfNull(changePasswordRequest);
+            _logger.LogDebug("Starting password changing for user {id}", id);
+
+            changePasswordRequest.OldPassword.ValidateNotNullOrEmpty();
+            changePasswordRequest.NewPassword.ValidateNotNullOrEmpty();
+            changePasswordRequest.NewPassword.ValidateLength(8, 64);
+
+            User user = await GetByIdAsync(id, cancellationToken);
+
+            var result = _passwordHasher.VerifyHashedPassword(user, user.PasswordHash, changePasswordRequest.OldPassword);
+
+            if (result == PasswordVerificationResult.Failed)
+                throw new ValidationException("OldPassword", "Current password is incorrect");
+
+            user.PasswordHash = _passwordHasher.HashPassword(user, changePasswordRequest.NewPassword);
+            user.UpdatedAt = DateTime.UtcNow;
+
+            //_userSecurityAuditService.AddRecord()
+            await _identityDbContext.SaveChangesAsync(cancellationToken);
+            //_userSecurityAuditService.AddRecord()
+            //await _sessionService.RevokeAllAsync(user.Id, cancellationToken);
+
+            _logger.LogInformation("Password for user {userId} changed", user.Id);
+        }
+
+        public async Task<UserResponce> GetUserInfo(long id, CancellationToken cancellationToken, bool getAllInfo = false)
+        {
+            User user = await GetByIdAsync(id, cancellationToken, getAllInfo);
+            _logger.LogDebug("Got user info for user {id}", id);
+            return user.ToUserResponce(getAllInfo);
+        } 
     }
 }

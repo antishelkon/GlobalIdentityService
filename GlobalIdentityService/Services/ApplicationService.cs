@@ -10,7 +10,7 @@ namespace GlobalIdentityService.Services
     {
         private const string ResourceName = "Application";
 
-        private async Task<Application> GetByIdAsync(long id, CancellationToken cancellationToken)
+        public async Task<Application> GetByIdAsync(long id, CancellationToken cancellationToken)
         {
             Application? application = await _identityDbContext.Applications.FirstOrDefaultAsync(a => a.Id == id, cancellationToken);
             if (application == null)

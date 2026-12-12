@@ -1,6 +1,5 @@
 
 using GlobalIdentityService.Data;
-using GlobalIdentityService.Dto;
 using GlobalIdentityService.Models;
 using GlobalIdentityService.Services;
 using Microsoft.AspNetCore.Identity;
