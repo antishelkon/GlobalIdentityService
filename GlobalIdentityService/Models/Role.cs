@@ -17,7 +17,5 @@ public partial class Role
 
     public virtual ICollection<RolePrivilege> RolePrivileges { get; set; } = new List<RolePrivilege>();
 
-    public virtual ICollection<SecurityRoleAudit> SecurityRoleAudits { get; set; } = new List<SecurityRoleAudit>();
-
     public virtual ICollection<UserRole> UserRoles { get; set; } = new List<UserRole>();
 }

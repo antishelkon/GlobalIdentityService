@@ -25,6 +25,4 @@ public partial class SecurityRoleAudit
     public virtual User? ActorUser { get; set; }
 
     public virtual Application Application { get; set; } = null!;
-
-    public virtual Role Role { get; set; } = null!;
 }

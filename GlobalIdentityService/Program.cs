@@ -24,10 +24,12 @@ namespace GlobalIdentityService
             services.AddHttpContextAccessor();
             services.AddScoped<RequestContext>();
             services.AddScoped<UserSecurityAuditService>();
+            services.AddScoped<RoleSecurityAuditService>();
             services.AddExceptionHandler<GlobalExceptionHandler>();
             services.AddDbContext<IdentityDbContext>(options => options.UseNpgsql(connectionString));
             services.AddScoped<ApplicationService>();
             services.AddScoped<UserService>();
+            services.AddScoped<PrivilegeService>();
             services.AddScoped<IPasswordHasher<User>, PasswordHasher<User>>();
 
             var app = builder.Build();

@@ -4,7 +4,6 @@
     {
     }
     public record CreatePrivilegeRequest(
-        long ApplicationId,
         string Name,
         string? Description
         );

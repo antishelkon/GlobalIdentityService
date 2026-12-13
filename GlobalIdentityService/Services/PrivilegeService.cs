@@ -9,18 +9,18 @@ namespace GlobalIdentityService.Services
     public class PrivilegeService
     {
         private const string ResourceName = "Privilege";
-        private readonly ILogger<UserService> _logger;
+        private readonly ILogger<PrivilegeService> _logger;
         private readonly IdentityDbContext _identityDbContext;
         private readonly ApplicationService _applicationService;
 
-        public PrivilegeService(ILogger<UserService> logger, IdentityDbContext identityDbContext, ApplicationService applicationService)
+        public PrivilegeService(ILogger<PrivilegeService> logger, IdentityDbContext identityDbContext, ApplicationService applicationService)
         {
             _logger = logger;
             _identityDbContext = identityDbContext;
             _applicationService = applicationService;
         }
 
-        private async Task<Privilege> GetPrivilegeByIdAsync(long id, long applicationId, CancellationToken cancellationToken)
+        public async Task<Privilege> GetPrivilegeByIdAsync(long id, long applicationId, CancellationToken cancellationToken)
         {
             Privilege? privilege = await _identityDbContext.Privileges.FirstOrDefaultAsync(p => p.Id == id && p.ApplicationId == applicationId, cancellationToken);
             if (privilege is null)
@@ -28,20 +28,20 @@ namespace GlobalIdentityService.Services
             return privilege;
         }
 
-        public async Task<long> CreatePrivilegeAsync(CreatePrivilegeRequest createPrivilegeRequest, CancellationToken cancellationToken)
+        public async Task<long> CreatePrivilegeAsync(long applicationId, CreatePrivilegeRequest createPrivilegeRequest, CancellationToken cancellationToken)
         {
             ArgumentNullException.ThrowIfNull(createPrivilegeRequest);
             _logger.LogDebug("Starting privilege creation in application {applicationId} with name {name}", 
-                createPrivilegeRequest.ApplicationId, createPrivilegeRequest.Name);
+                applicationId, createPrivilegeRequest.Name);
 
             createPrivilegeRequest.Name.ValidateNotNullOrEmpty();
             createPrivilegeRequest.Name.ValidateLength(3, 64);
             createPrivilegeRequest.Description?.ValidateLength(0, 256);
-            await _applicationService.GetByIdAsync(createPrivilegeRequest.ApplicationId, cancellationToken);
+            await _applicationService.GetByIdAsync(applicationId, cancellationToken);
 
             Privilege privilege = new Privilege() { 
                 Name = createPrivilegeRequest.Name.ToUpper(),
-                ApplicationId = createPrivilegeRequest.ApplicationId,
+                ApplicationId = applicationId,
                 Description = createPrivilegeRequest.Description?.Trim(),
             };
 
@@ -51,10 +51,10 @@ namespace GlobalIdentityService.Services
             {
                 await _identityDbContext.SaveChangesAsync(cancellationToken);
             }
-            catch (DbUpdateException ex) when (DatabaseErrors.IsUniqueViolation(ex, "uq_privilege_name_application_id"))
+            catch (DbUpdateException ex) when (DatabaseErrors.IsUniqueViolation(ex, "ux_privilege_name_application_id_lower"))
             {
                 throw new AlreadyExistsException(ResourceName, [("Name", createPrivilegeRequest.Name),
-                    ("ApplicationId", createPrivilegeRequest.ApplicationId.ToString())], ex);
+                    ("ApplicationId", applicationId.ToString())], ex);
             }
             _logger.LogInformation("Privilege {privilegeId} created", privilege.Id);
             return privilege.Id;
@@ -82,7 +82,7 @@ namespace GlobalIdentityService.Services
             {
                 await _identityDbContext.SaveChangesAsync(cancellationToken);
             }
-            catch (DbUpdateException ex) when (DatabaseErrors.IsUniqueViolation(ex, "uq_privilege_name_application_id"))
+            catch (DbUpdateException ex) when (DatabaseErrors.IsUniqueViolation(ex, "ux_privilege_name_application_id_lower"))
             {
                 throw new AlreadyExistsException(ResourceName, [("Name", privilege.Name),
                     ("ApplicationId", privilege.ApplicationId.ToString())], ex);

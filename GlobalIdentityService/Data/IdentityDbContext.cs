@@ -57,7 +57,9 @@ public partial class IdentityDbContext : DbContext
 
             entity.ToTable("privilege", "identity");
 
-            entity.HasIndex(e => new { e.Name, e.ApplicationId }, "uq_privilege_name_application_id").IsUnique();
+            entity.HasIndex(e => new { e.Name, e.ApplicationId }, "ux_privilege_name_application_id_lower")
+                .IsUnique()
+                .HasAnnotation("Npgsql:StorageParameter:deduplicate_items", "true");
 
             entity.Property(e => e.Id)
                 .UseIdentityAlwaysColumn()
@@ -152,11 +154,6 @@ public partial class IdentityDbContext : DbContext
                 .HasForeignKey(d => d.ApplicationId)
                 .OnDelete(DeleteBehavior.ClientSetNull)
                 .HasConstraintName("fk_security_role_audit_application");
-
-            entity.HasOne(d => d.Role).WithMany(p => p.SecurityRoleAudits)
-                .HasForeignKey(d => d.RoleId)
-                .OnDelete(DeleteBehavior.ClientSetNull)
-                .HasConstraintName("fk_security_role_audit_role");
         });
 
         modelBuilder.Entity<SecurityUserAudit>(entity =>
@@ -241,10 +238,6 @@ public partial class IdentityDbContext : DbContext
             entity.HasKey(e => e.Id).HasName("user_pkey");
 
             entity.ToTable("users", "identity");
-
-            entity.HasIndex(e => e.Email, "uq_users_email").IsUnique();
-
-            entity.HasIndex(e => e.Username, "uq_users_username").IsUnique();
 
             entity.Property(e => e.Id)
                 .UseIdentityAlwaysColumn()
