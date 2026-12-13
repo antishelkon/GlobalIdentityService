@@ -19,9 +19,13 @@ namespace GlobalIdentityService
 
             services.AddControllers();
             services.AddProblemDetails();
-            services.AddOpenApi();
-
             services.AddHttpContextAccessor();
+
+            services.AddSwaggerGen(options =>
+            {
+                options.EnableAnnotations();
+            });
+
             services.AddScoped<RequestContext>();
             services.AddScoped<UserSecurityAuditService>();
             services.AddScoped<RoleSecurityAuditService>();
@@ -30,6 +34,7 @@ namespace GlobalIdentityService
             services.AddScoped<ApplicationService>();
             services.AddScoped<UserService>();
             services.AddScoped<PrivilegeService>();
+            services.AddScoped<RoleService>();
             services.AddScoped<IPasswordHasher<User>, PasswordHasher<User>>();
 
             var app = builder.Build();
@@ -37,15 +42,12 @@ namespace GlobalIdentityService
             app.UseExceptionHandler();
             app.UseStatusCodePages();
 
-            if (app.Environment.IsDevelopment())
-            {
-                app.MapOpenApi();
-            }
-
             app.UseHttpsRedirection();
 
             app.UseAuthorization();
 
+            app.UseSwagger();
+            app.UseSwaggerUI();
 
             app.MapControllers();
 

@@ -104,6 +104,7 @@ namespace GlobalIdentityService.Services
 
             //_userSecurityAuditService.AddRecord()
             _logger.LogInformation("User {userId} created", user.Id);
+            //assign basic IS role
             return user.Id;
         }
 
