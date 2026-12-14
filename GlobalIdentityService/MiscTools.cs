@@ -6,20 +6,31 @@ namespace GlobalIdentityService
 {
     public static class MiscTools
     {
-        public static UserResponce ToUserResponce(this User user, bool isAllInfo = false)
+        public static UserResponse ToUserResponse(this User user)
         {
-            UserResponce userResponce = new UserResponce(user.Id, user.DisplayName ?? user.Username, user.CreatedAt)
-            {
-                AvatarId = user.AvatarId,
-                LastLoginAt = user.LastLoginAt,
-                Bio = user.Bio,
-                Username = isAllInfo ? user.Username : null,
-                Email = isAllInfo ? user.Email : null,
-                Status = isAllInfo ? user.Status : null,
-                EmailVerified = isAllInfo ? user.EmailVerified : null,
-                UpdatedAt = isAllInfo ? user.UpdatedAt : null,
-            };
-            return userResponce;
+            return new UserResponse(
+                user.Id,
+                user.Username,
+                user.DisplayName,
+                user.Bio,
+                user.AvatarId,
+                user.CreatedAt);
+        }
+
+        public static UserDetailsResponse ToUserDetailsResponse(this User user)
+        {
+            return new UserDetailsResponse(
+                user.Id,
+                user.Username,
+                user.Email,
+                user.DisplayName,
+                user.Bio,
+                user.AvatarId,
+                user.Status,
+                user.EmailVerified,
+                user.CreatedAt,
+                user.UpdatedAt,
+                user.LastLoginAt);
         }
         public static List<Uri> ToListRedirectUrls(this IReadOnlyList<string>? values)
         {

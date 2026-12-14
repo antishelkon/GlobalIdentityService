@@ -15,6 +15,8 @@ namespace GlobalIdentityService.Data
             base.OnModelCreating(modelBuilder);
 
             modelBuilder.HasDefaultSchema("openiddict");
+
+            modelBuilder.ApplyConfiguration(new OAuthClientLinkConfiguration());
         }
     }
 }

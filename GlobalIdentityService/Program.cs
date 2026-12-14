@@ -1,5 +1,6 @@
 
 using GlobalIdentityService.Authorization;
+using GlobalIdentityService.Configuration;
 using GlobalIdentityService.Data;
 using GlobalIdentityService.Models;
 using GlobalIdentityService.Services;
@@ -8,6 +9,9 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.OpenApi;
+using OpenIddict.Abstractions;
+using OpenIddict.Validation.AspNetCore;
 
 namespace GlobalIdentityService
 {
@@ -16,6 +20,9 @@ namespace GlobalIdentityService
         public static async Task Main(string[] args)
         {
             var builder = WebApplication.CreateBuilder(args);
+
+            var apis = builder.Configuration.GetSection("OAuthApis").Get<Dictionary<string, OAuthApi>>()
+                ?? throw new InvalidOperationException("OAuthApis configuration is missing.");
 
             var connectionString = builder.Configuration.GetConnectionString("Identity");
 
@@ -28,6 +35,30 @@ namespace GlobalIdentityService
             services.AddSwaggerGen(options =>
             {
                 options.EnableAnnotations();
+                options.AddSecurityDefinition("oauth2", new OpenApiSecurityScheme
+                {
+                    Type = SecuritySchemeType.OAuth2,
+                    Flows = new OpenApiOAuthFlows
+                    {
+                        AuthorizationCode = new OpenApiOAuthFlow
+                        {
+                            AuthorizationUrl = new Uri("/connect/authorize", UriKind.Relative),
+                            TokenUrl = new Uri("/connect/token", UriKind.Relative),
+                            Scopes = new Dictionary<string, string>
+                            {
+                                { "openid", "User authentication" },
+                                { "identity_api", "Access to Identity API" },
+                                { "offline_access", "Refresh token access" }
+                            }
+                        }
+                    }
+                });
+
+                options.AddSecurityRequirement(document =>
+                    new OpenApiSecurityRequirement
+                    {
+                        [new OpenApiSecuritySchemeReference("oauth2", document)] = ["openid", "identity_api"]
+                    });
             });
 
             services.AddDbContext<IdentityDbContext>(options => options.UseNpgsql(connectionString));
@@ -50,8 +81,11 @@ namespace GlobalIdentityService
             services.AddScoped<RoleService>();
             services.AddScoped<PermissionService>();
             services.AddScoped<CredentialsService>();
+            services.AddScoped<OAuthAuthorizationService>();
+            services.AddScoped<OAuthClientService>();
             services.AddScoped<IAuthorizationHandler, PrivilegeAuthorizationHandler>();
             services.AddScoped<IPasswordHasher<User>, PasswordHasher<User>>();
+            services.AddSingleton<IReadOnlyDictionary<string, OAuthApi>>(apis);
 
             services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
                 .AddCookie(options =>
@@ -64,7 +98,15 @@ namespace GlobalIdentityService
                     options.ExpireTimeSpan = TimeSpan.FromDays(1);
                     options.SlidingExpiration = true;
                 });
-            services.AddAuthorization();
+            services.AddAuthorization(options =>
+            {
+                options.AddPolicy("IdentityApi", policy =>
+                {
+                    policy.AddAuthenticationSchemes(OpenIddictValidationAspNetCoreDefaults.AuthenticationScheme);
+                    policy.RequireAuthenticatedUser();
+                    policy.RequireAssertion(context => context.User.HasScope("identity_api"));
+                });
+            });
 
             services.AddOpenIddict().AddCore(options =>
             {
@@ -89,10 +131,23 @@ namespace GlobalIdentityService
                 options.UseAspNetCore()
                     .EnableAuthorizationEndpointPassthrough()
                     .EnableTokenEndpointPassthrough();
+
+                options.RegisterScopes(apis.Values.Select(api => api.Scope).Distinct().ToArray());
+
+                options.Configure(server =>
+                {
+                    server.CodeChallengeMethods.Remove(OpenIddictConstants.CodeChallengeMethods.Plain);
+                });
+            }).AddValidation(options =>
+            {
+                options.UseLocalServer();
+                options.AddAudiences("identity_api");
+                options.UseAspNetCore();
             });
 
             var app = builder.Build();
 
+            //Наверное стоит убрать на проде
             await OpenIddictSeeder.SeedAsync(app.Services);
 
             app.UseExceptionHandler();
@@ -105,11 +160,17 @@ namespace GlobalIdentityService
             app.UseAuthorization();
 
             app.UseSwagger();
-            app.UseSwaggerUI();
+            app.UseSwaggerUI(options =>
+            {
+                options.OAuthClientId("identity-swagger");
+                options.OAuthAppName("Antishelkon Identity");
+                options.OAuthUsePkce();
+                options.OAuthScopes("openid", "identity_api", "offline_access");
+            });
 
             app.MapControllers();
 
-            app.RunAsync();
+            await app.RunAsync();
         }
     }
 }

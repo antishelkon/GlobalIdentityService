@@ -8,6 +8,7 @@
         public const string ManageApplications = nameof(ManageApplications);
         public const string AssignRoles = nameof(AssignRoles);
         public const string ViewAudit = nameof(ViewAudit);
+        public const string ManageUserRoles = nameof(ManageUserRoles);
 
     }   
 }

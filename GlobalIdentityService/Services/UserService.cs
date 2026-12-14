@@ -37,7 +37,8 @@ namespace GlobalIdentityService.Services
         }
         public async Task<User?> GetUserByLoginAsync(string login, CancellationToken cancellationToken)
         {
-            User? user = await _identityDbContext.Users.FirstOrDefaultAsync(u => u.Username == login || u.Email == login, cancellationToken);
+            User? user = await _identityDbContext.Users.FirstOrDefaultAsync(u =>u.Username.ToLower() == login.ToLower() || 
+                u.Email.ToLower() == login.ToLower(),cancellationToken); 
             if (user is null || user.Status == "Deleted")
                 return null;
             return user;
@@ -206,11 +207,25 @@ namespace GlobalIdentityService.Services
             _logger.LogInformation("Password for user {userId} changed", user.Id);
         }
 
-        public async Task<UserResponce> GetUserInfo(long id, CancellationToken cancellationToken, bool getAllInfo = false)
+        public async Task<UserResponse> GetUserInfoAsync(long id, CancellationToken cancellationToken)
         {
-            User user = await GetUserByIdAsync(id, cancellationToken, getAllInfo);
-            _logger.LogDebug("Got user info for user {id}", id);
-            return user.ToUserResponce(getAllInfo);
+            User user = await GetUserByIdAsync(id, cancellationToken);
+            return user.ToUserResponse();
+        }
+        public async Task<UserDetailsResponse> GetUserDetailsAsync(long id, CancellationToken cancellationToken)
+        {
+            User user = await GetUserByIdAsync(id, cancellationToken, includeDeleted: true);
+            return user.ToUserDetailsResponse();
+        }
+        public async Task<UserRoleResponse> GetUserRoleAsync(long userId, long applicationId, 
+            long roleId, CancellationToken cancellationToken)
+        {
+            await _roleService.GetRoleByIdAsync(roleId, applicationId, cancellationToken);
+            await GetUserByIdAsync(userId, cancellationToken);
+
+            var userRole = await GetUserRoleByIdsAsync(userId, roleId, cancellationToken);
+
+            return new UserRoleResponse(userRole.UserId, userRole.RoleId, userRole.AssignedAt);
         }
 
         public async Task<bool> AssignRoleToUserAsync(long userId, long applicationId, long roleId, CancellationToken cancellationToken)
@@ -265,6 +280,96 @@ namespace GlobalIdentityService.Services
 
             _logger.LogInformation("Role {roleId} revoked from user {userId} in application {ApplicationId}",
                 roleId, userId, applicationId);
+        }
+
+        public async Task<PaginatedResponse<UserDetailsResponse>> GetUsersAsync(GetUsersRequest request, CancellationToken cancellationToken)
+        {
+            ArgumentNullException.ThrowIfNull(request);
+
+            _logger.LogDebug("Getting users after {afterId} with limit {limit}", request.AfterId, request.Limit);
+
+            if (request.Limit is < 1 or > 100)
+                throw new ValidationException("Limit", "Limit must be between 1 and 100");
+
+            if (request.CreatedFrom.HasValue && request.CreatedTo.HasValue && request.CreatedFrom >= request.CreatedTo)
+                throw new ValidationException("CreatedFrom", "CreatedFrom must be earlier than CreatedTo");
+
+            IQueryable<User> query = _identityDbContext.Users.AsNoTracking().Where(u => u.Id > request.AfterId);
+
+            if (!request.IncludeDeleted)
+                query = query.Where(u => u.Status != "Deleted");
+
+            if (!string.IsNullOrWhiteSpace(request.Status))
+            {
+                var status = request.Status.Trim();
+
+                query = query.Where(u => u.Status == status);
+            }
+
+            if (request.EmailVerified.HasValue)
+            {
+                query = query.Where(u =>
+                    u.EmailVerified == request.EmailVerified.Value);
+            }
+
+            if (request.CreatedFrom.HasValue)
+            {
+                var createdFrom = request.CreatedFrom.Value.UtcDateTime;
+
+                query = query.Where(u => u.CreatedAt >= createdFrom);
+            }
+
+            if (request.CreatedTo.HasValue)
+            {
+                var createdTo = request.CreatedTo.Value.UtcDateTime;
+
+                query = query.Where(u => u.CreatedAt < createdTo);
+            }
+
+            if (!string.IsNullOrWhiteSpace(request.Search))
+            {
+                var search = request.Search.Trim()
+                    .Replace("!", "!!")
+                    .Replace("%", "!%")
+                    .Replace("_", "!_");
+
+                var pattern = $"%{search}%";
+
+                query = query.Where(u =>
+                    EF.Functions.ILike(u.Username, pattern, "!") ||
+                    EF.Functions.ILike(u.Email, pattern, "!") ||
+                    (u.DisplayName != null &&
+                        EF.Functions.ILike(u.DisplayName, pattern, "!")));
+            }
+
+            var users = await query
+                .OrderBy(u => u.Id)
+                .Take(request.Limit + 1)
+                .Select(u => new UserDetailsResponse(
+                    u.Id,
+                    u.Username,
+                    u.Email,
+                    u.DisplayName,
+                    u.Bio,
+                    u.AvatarId,
+                    u.Status,
+                    u.EmailVerified,
+                    u.CreatedAt,
+                    u.UpdatedAt,
+                    u.LastLoginAt))
+                .ToListAsync(cancellationToken);
+
+            bool hasMore = users.Count > request.Limit;
+
+            if (hasMore)
+                users.RemoveAt(users.Count - 1);
+
+            long? nextCursor = hasMore ? users[^1].Id : null;
+
+            return new PaginatedResponse<UserDetailsResponse>(
+                users,
+                nextCursor,
+                hasMore);
         }
     }
 }
