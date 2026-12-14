@@ -89,5 +89,34 @@ namespace GlobalIdentityService.Services
             }
             _logger.LogInformation("Privilege {privilegeId} patched", privilege.Id);
         }
+
+        public async Task<IReadOnlyList<PrivilegeResponse>> GetAllAsync(long applicationId, CancellationToken cancellationToken)
+        {
+            await _applicationService.GetByIdAsync(applicationId, cancellationToken);
+
+            return await _identityDbContext.Privileges
+                .AsNoTracking()
+                .Where(p => p.ApplicationId == applicationId)
+                .OrderBy(p => p.Name)
+                .ThenBy(p => p.Id)
+                .Select(p => new PrivilegeResponse(
+                    p.Id,
+                    p.ApplicationId,
+                    p.Name,
+                    p.Description))
+                .ToListAsync(cancellationToken);
+        }
+
+        public async Task<PrivilegeResponse> GetPrivilegeInfoAsync(
+            long id, long applicationId, CancellationToken cancellationToken)
+        {
+            var privilege = await GetPrivilegeByIdAsync(id, applicationId, cancellationToken);
+
+            return new PrivilegeResponse(
+                privilege.Id,
+                privilege.ApplicationId,
+                privilege.Name,
+                privilege.Description);
+        }
     }
 }

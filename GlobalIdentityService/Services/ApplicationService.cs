@@ -87,11 +87,67 @@ namespace GlobalIdentityService.Services
         {
             var application = await GetByIdAsync(id, cancellationToken);
 
+            if (application.Code == "IDENTITY" && !isEnabled)
+                throw new ValidationException("Enabled", "Identity application cannot be disabled");
             if (application.Enabled == isEnabled)
                 return;
+
             application.Enabled = isEnabled;
 
             await _identityDbContext.SaveChangesAsync(cancellationToken);
+        }
+
+        public async Task<ApplicationResponse> GetApplicationInfoAsync(long id, CancellationToken cancellationToken)
+        {
+            var application = await GetByIdAsync(id, cancellationToken);
+
+            return new ApplicationResponse(
+                application.Id,
+                application.Name,
+                application.Code,
+                application.Description,
+                application.Enabled);
+        }
+        public async Task<IReadOnlyList<ApplicationResponse>> GetAllAsync(bool? enabled,CancellationToken cancellationToken)
+        {
+            var query = _identityDbContext.Applications.AsNoTracking();
+
+            if (enabled.HasValue)
+                query = query.Where(a => a.Enabled == enabled.Value);
+
+            return await query
+                .OrderBy(a => a.Name)
+                .ThenBy(a => a.Id)
+                .Select(a => new ApplicationResponse(
+                    a.Id,
+                    a.Name,
+                    a.Code,
+                    a.Description,
+                    a.Enabled))
+                .ToListAsync(cancellationToken);
+        }
+
+        public async Task<ApplicationResponse> GetByCodeAsync(string code, CancellationToken cancellationToken)
+        {
+            code.ValidateNotNullOrEmpty();
+
+            code = code.Trim().ToUpperInvariant();
+
+            var application = await _identityDbContext.Applications
+                .AsNoTracking()
+                .Where(a => a.Code == code)
+                .Select(a => new ApplicationResponse(
+                    a.Id,
+                    a.Name,
+                    a.Code,
+                    a.Description,
+                    a.Enabled))
+                .SingleOrDefaultAsync(cancellationToken);
+
+            if (application is null)
+                throw new NotFoundException(ResourceName, "code", code);
+
+            return application;
         }
     }
 }

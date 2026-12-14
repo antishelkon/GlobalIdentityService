@@ -3,7 +3,6 @@ using GlobalIdentityService.Dto;
 using GlobalIdentityService.Exceptions;
 using GlobalIdentityService.Models;
 using Microsoft.EntityFrameworkCore;
-using System.Data;
 
 namespace GlobalIdentityService.Services
 {
@@ -52,6 +51,11 @@ namespace GlobalIdentityService.Services
                 applicationId, createRoleRequest.Name);
 
             createRoleRequest.Name.ValidateNotNullOrEmpty();
+            createRoleRequest = createRoleRequest with
+            {
+                Name = createRoleRequest.Name.Trim(),
+                Description = createRoleRequest.Description?.Trim()
+            };
             createRoleRequest.Name.ValidateLength(3, 64);
             createRoleRequest.Description.ValidateLengthIfNotNull(0, 256);
 
@@ -88,6 +92,11 @@ namespace GlobalIdentityService.Services
                 applicationId, id);
 
             patchRoleRequest.Name.ValidateNotEmpty();
+            patchRoleRequest = patchRoleRequest with
+            {
+                Name = patchRoleRequest.Name?.Trim(),
+                Description = patchRoleRequest.Description?.Trim()
+            };
             patchRoleRequest.Name?.ValidateLength(3, 64);
             patchRoleRequest.Description.ValidateLengthIfNotNull(0, 256);
 
@@ -176,6 +185,53 @@ namespace GlobalIdentityService.Services
 
             _logger.LogInformation("Privilege {privilegeId} revoked from role {roleId} in application {applicationId}",
                 privilegeId, roleId, applicationId);
+        }
+
+        public async Task<IReadOnlyList<RoleResponse>> GetAllAsync(long applicationId, CancellationToken cancellationToken)
+        {
+            await _applicationService.GetByIdAsync(applicationId, cancellationToken);
+
+            return await _identityDbContext.Roles
+                .AsNoTracking()
+                .Where(r => r.ApplicationId == applicationId)
+                .OrderBy(r => r.Name)
+                .ThenBy(r => r.Id)
+                .Select(r => new RoleResponse(
+                    r.Id,
+                    r.ApplicationId,
+                    r.Name,
+                    r.Description))
+                .ToListAsync(cancellationToken);
+        }
+
+        public async Task<RoleResponse> GetRoleInfoAsync(long id, long applicationId, CancellationToken cancellationToken)
+        {
+            var role = await GetRoleByIdAsync(id, applicationId, cancellationToken);
+
+            return new RoleResponse(
+                role.Id,
+                role.ApplicationId,
+                role.Name,
+                role.Description);
+        }
+
+        public async Task<IReadOnlyList<PrivilegeResponse>> GetRolePrivilegesAsync(long roleId, 
+            long applicationId, CancellationToken cancellationToken)
+        {
+            await GetRoleByIdAsync(roleId, applicationId, cancellationToken);
+
+            return await _identityDbContext.RolePrivileges
+                .AsNoTracking()
+                .Where(rp => rp.RoleId == roleId &&
+                             rp.Privilege.ApplicationId == applicationId)
+                .OrderBy(rp => rp.Privilege.Name)
+                .ThenBy(rp => rp.PrivilegeId)
+                .Select(rp => new PrivilegeResponse(
+                    rp.Privilege.Id,
+                    rp.Privilege.ApplicationId,
+                    rp.Privilege.Name,
+                    rp.Privilege.Description))
+                .ToListAsync(cancellationToken);
         }
     }
 }
