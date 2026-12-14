@@ -13,7 +13,7 @@ namespace GlobalIdentityService
 {
     public class Program
     {
-        public static void Main(string[] args)
+        public static async Task Main(string[] args)
         {
             var builder = WebApplication.CreateBuilder(args);
 
@@ -93,6 +93,8 @@ namespace GlobalIdentityService
 
             var app = builder.Build();
 
+            await OpenIddictSeeder.SeedAsync(app.Services);
+
             app.UseExceptionHandler();
             app.UseStatusCodePages();
 
@@ -107,7 +109,7 @@ namespace GlobalIdentityService
 
             app.MapControllers();
 
-            app.Run();
+            app.RunAsync();
         }
     }
 }

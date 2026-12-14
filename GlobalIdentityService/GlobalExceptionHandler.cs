@@ -1,8 +1,9 @@
 ﻿using GlobalIdentityService.Exceptions;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.ChangeTracking.Internal;
+using OpenIddict.Server.AspNetCore;
+using Props = OpenIddict.Server.AspNetCore.OpenIddictServerAspNetCoreConstants.Properties;
 
 namespace GlobalIdentityService
 {
@@ -29,6 +30,10 @@ namespace GlobalIdentityService
 
                 case InvalidLoginException:
                     await HandleInvalidLoginExceptionAsync(httpContext, (InvalidLoginException)exception, cancellationToken);
+                    return true;
+
+                case OAuthException:
+                    await HandleOAuthExceptionAsync(httpContext, (OAuthException)exception);
                     return true;
 
                 default:
@@ -84,6 +89,16 @@ namespace GlobalIdentityService
             };
 
             await httpContext.Response.WriteAsJsonAsync(problem, options: null, contentType: "application/problem+json", cancellationToken);
+        }
+
+        private async Task HandleOAuthExceptionAsync(HttpContext httpContext, OAuthException exception)
+        {
+            var properties = new AuthenticationProperties();
+
+            properties.Items[OpenIddictServerAspNetCoreConstants.Properties.Error] = exception.FieldName;
+            properties.Items[OpenIddictServerAspNetCoreConstants.Properties.ErrorDescription] = exception.Message;
+
+            await httpContext.ForbidAsync(OpenIddictServerAspNetCoreDefaults.AuthenticationScheme, properties);
         }
     }
 }

@@ -1,6 +1,9 @@
 ﻿using GlobalIdentityService.Dto;
 using GlobalIdentityService.Exceptions;
+using OpenIddict.Abstractions;
 using System.Runtime.CompilerServices;
+using System.Text.RegularExpressions;
+using static OpenIddict.Abstractions.OpenIddictConstants;
 
 namespace GlobalIdentityService
 {
@@ -53,6 +56,18 @@ namespace GlobalIdentityService
             {
                 var name = fieldName ?? "value";
                 throw new ValidationException(name, $"{name} must not be null");
+            }
+        }
+        public static void ValidateNotNullEnglishSymbols(this string value)
+        {
+            if (string.IsNullOrWhiteSpace(value) || !Regex.IsMatch(value, @"\A[a-zA-Z0-9][a-zA-Z0-9._-]*\z"))
+                throw new ValidationException("clientId", "Use 1-100 ASCII letters, digits, dots, underscores or hyphens. Start with a letter or digit.");
+        }
+        public static void ValidateLoginMode(this OpenIddictRequest request)
+        {
+            if (request.MaxAge is not null || request.GetPromptValues().Any(p => p != PromptValues.None))
+            {
+                throw new OAuthException(Errors.InvalidRequest, "Unsupported login mode.");
             }
         }
     }
