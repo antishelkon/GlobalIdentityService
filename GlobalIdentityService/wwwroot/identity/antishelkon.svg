@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <title>antishelkon identity</title>
+  <circle cx="32" cy="32" r="31" fill="#222326"/>
+  <path fill="#fff" d="M8 48 29.9 10.7a2.44 2.44 0 0 1 4.2 0L56 48H45.5L32 24.6 18.5 48Z"/>
+  <path fill="#fff" d="m23.5 48 8.5-14.7L40.5 48 32 43.8Z"/>
+</svg>

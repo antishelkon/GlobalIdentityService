@@ -1,0 +1,137 @@
+:root {
+    font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, Arial, sans-serif;
+    color: #222326;
+    color-scheme: light;
+}
+* { box-sizing: border-box; }
+body {
+    margin: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    place-items: center;
+    min-height: 100vh;
+    min-height: 100svh;
+    padding: 36px 20px;
+    background: #ededed url("ridges.webp") center center / cover no-repeat;
+}
+main {
+    width: min(100%, 440px);
+    padding: 42px 42px 44px;
+    background: rgba(255,255,255,.97);
+    border: 1px solid white;
+    border-radius: 26px;
+    box-shadow: 0 2px 5px #00000009, 0 20px 70px #0002;
+}
+.brand {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    font-size: 19px;
+    font-weight: 650;
+    letter-spacing: -.65px;
+}
+h1 {
+    font-size: 32px;
+    letter-spacing: -1.15px;
+    text-align: center;
+    line-height: 1.2;
+    margin: 28px 0 0;
+}
+form { margin-top: 32px; }
+.alert, .success {
+    font-size: 15px;
+    line-height: 1.45;
+    margin: 18px 0 0;
+    text-align: center;
+}
+.alert {
+    padding: 12px;
+    border-radius: 10px;
+    background: #f1f1f1;
+    border: 1px solid #ddd;
+}
+.alert + form { margin-top: 20px; }
+label { font-size: 14px; font-weight: 600; line-height: 20px; }
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; padding: 0; background: none; border: none; }
+.field {
+    display: flex;
+    align-items: center;
+    padding: 0 0 0 15px;
+    margin-top: 8px;
+    border: 1px solid #d6d6d8;
+    border-radius: 11px;
+    background: white;
+    transition: border-color .15s, box-shadow .15s;
+}
+.field + label { display: inline-block; margin-top: 20px; }
+.field:focus-within { border-color: #535457; box-shadow: 0 0 0 3px #17181912; }
+form svg {
+    width: 20px;
+    height: 20px;
+    flex: none;
+    fill: none;
+    stroke: currentColor;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+    stroke-width: 1.7;
+}
+.field svg { color: #77787c; }
+.field input {
+    min-width: 0;
+    flex: 1;
+    font-size: 16px;
+    height: 50px;
+    background: transparent;
+    border: 0;
+    padding: 0 10px;
+    outline: none;
+}
+.field input::placeholder { color: #78797d; font-size: 15px; opacity: 1; }
+.field input::-ms-reveal { display: none; }
+#reveal { height: 44px; width: 46px; border-radius: 8px; margin-right: 2px; }
+#reveal svg { vertical-align: middle; }
+#reveal:hover svg { color: #222; }
+.slash { display: none; }
+#password[type="text"] + button .slash { display: initial; }
+.field + .remember {
+    display: flex;
+    align-items: center;
+    width: fit-content;
+    min-height: 36px;
+    margin: 12px 0 19px;
+    gap: 10px;
+    cursor: pointer;
+    font-weight: 400;
+}
+.remember input {
+    width: 17px;
+    height: 17px;
+    margin: 0;
+    accent-color: #222326;
+    cursor: pointer;
+}
+.submit {
+    background: #222326;
+    color: white;
+    width: 100%;
+    height: 52px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    font-weight: 600;
+    border-radius: 11px;
+    transition: background .15s;
+}
+.submit:hover { background: #393a3c; }
+.submit:active { background: #111; }
+button:focus-visible, .remember input:focus-visible { outline: 2px solid #222; outline-offset: 3px; }
+@media (max-width: 530px) {
+    body { padding: 24px 14px; background-position: 12% center; }
+    main { padding: 32px 22px; border-radius: 20px; }
+    h1 { font-size: 28px; margin-top: 24px; }
+    form { margin-top: 26px; }
+    .field input::placeholder { font-size: 14px; }
+}

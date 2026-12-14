@@ -1,0 +1,88 @@
+@{
+    Layout = null;
+    var error = ViewData["LoginError"] as string;
+    var signedIn = ViewData["SignedIn"] is true;
+}
+<!doctype html>
+<html lang="ru">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <title>@(signedIn ? "Вход выполнен" : "Вход в аккаунт") · antishelkon identity</title>
+    <link rel="icon" type="image/svg+xml" sizes="any" href="@Url.Content("~/identity/antishelkon.svg")" />
+    <link rel="stylesheet" href="@Url.Content("~/identity/login.css")" />
+    <script defer src="@Url.Content("~/identity/login.js")"></script>
+</head>
+<body>
+    <main aria-labelledby="title">
+        <div class="brand">
+            <img src="@Url.Content("~/identity/antishelkon.svg")" alt="" width="38" height="38" />
+            antishelkon identity
+        </div>
+        @if (signedIn)
+        {
+            <h1 id="title">Вход выполнен</h1>
+            <p class="success">Вы вошли в antishelkon identity.</p>
+            <form method="post" action="@Url.Action("Logout", "Account")">
+                @Html.AntiForgeryToken()
+
+                <button type="submit" class="submit">
+                    Выйти
+                </button>
+            </form>
+        }
+        else
+        {
+            <h1 id="title">Вход в аккаунт</h1>
+            @if (error is not null)
+            {
+                <p class="alert" role="alert">@error</p>
+            }
+            <form method="post" action="@Url.Action("Login", "Account")">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="returnUrl" value="@ViewData["ReturnUrl"]" />
+
+                <label for="login">Логин или почта</label>
+                <div class="field">
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <circle cx="12" cy="8" r="4" />
+                        <path d="M4.5 21v-1.5A5.5 5.5 0 0 1 10 14h4a5.5 5.5 0 0 1 5.5 5.5V21" />
+                    </svg>
+                    <input id="login" name="Login" autocomplete="username" required
+                           placeholder="Имя пользователя или email" value="@ViewData["Login"]"
+                           spellcheck="false" autocapitalize="none" />
+                </div>
+
+                <label for="password">Пароль</label>
+                <div class="field">
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <rect x="4.5" y="10" width="15" height="11" rx="2.5" />
+                        <path d="M7.5 10V7a4.5 4.5 0 0 1 9 0v3M12 14.5v2" />
+                    </svg>
+                    <input id="password" name="Password" type="password" placeholder="Введите пароль"
+                           autocomplete="current-password" required />
+                    <button id="reveal" type="button" hidden aria-label="Показать пароль" aria-controls="password">
+                        <svg viewBox="0 0 24 24" aria-hidden="true">
+                            <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z" />
+                            <circle cx="12" cy="12" r="3" />
+                            <path class="slash" d="m3 3 18 18" />
+                        </svg>
+                    </button>
+                </div>
+
+                <label class="remember">
+                    <input type="checkbox" name="RememberMe" value="true" checked="@(ViewData["RememberMe"] is true)" />
+                    Запомнить меня
+                </label>
+                <button type="submit" class="submit">
+                    Войти
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M4 12h16m-7-7 7 7-7 7" />
+                    </svg>
+                </button>
+            </form>
+        }
+    </main>
+</body>
+</html>

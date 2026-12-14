@@ -27,6 +27,10 @@ namespace GlobalIdentityService
                     await HandleValidationExceptionAsync(httpContext, (ValidationException)exception, cancellationToken);
                     return true;
 
+                case InvalidLoginException:
+                    await HandleInvalidLoginExceptionAsync(httpContext, (InvalidLoginException)exception, cancellationToken);
+                    return true;
+
                 default:
                     return false;
             }
@@ -61,6 +65,20 @@ namespace GlobalIdentityService
             var problem = new ProblemDetails
             {
                 Title = $"Validation for {exception.FieldName} failed",
+                Status = StatusCodes.Status400BadRequest,
+                Detail = exception.Message
+            };
+
+            await httpContext.Response.WriteAsJsonAsync(problem, options: null, contentType: "application/problem+json", cancellationToken);
+        }
+
+        private async Task HandleInvalidLoginExceptionAsync(HttpContext httpContext, InvalidLoginException exception, CancellationToken cancellationToken)
+        {
+            httpContext.Response.StatusCode = StatusCodes.Status400BadRequest;
+
+            var problem = new ProblemDetails
+            {
+                Title = $"Authentication error",
                 Status = StatusCodes.Status400BadRequest,
                 Detail = exception.Message
             };

@@ -25,5 +25,10 @@ namespace GlobalIdentityService.Services
                 .Distinct()
                 .ToListAsync(cancellationToken);
         }
+        public async Task<bool> HasPrivilegeAsync(long userId, string applicationCode, string privilegeName, CancellationToken cancellationToken)
+        {
+            var priv = await GetPrivilegesAsync(userId, applicationCode, cancellationToken);
+            return priv.Any(p => p == privilegeName);
+        }
     }
 }

@@ -35,6 +35,13 @@ namespace GlobalIdentityService.Services
                 throw new ValidationException(ResourceName, "User is deleted");
             return user;
         }
+        public async Task<User?> GetUserByLoginAsync(string login, CancellationToken cancellationToken)
+        {
+            User? user = await _identityDbContext.Users.FirstOrDefaultAsync(u => u.Username == login || u.Email == login, cancellationToken);
+            if (user is null || user.Status == "Deleted")
+                return null;
+            return user;
+        }
         public async Task<UserRole> GetUserRoleByIdsAsync(long userId, long roleId, CancellationToken cancellationToken)
         {
             UserRole? userRole = await _identityDbContext.UserRoles.FirstOrDefaultAsync(ur => ur.UserId == userId &&
@@ -93,12 +100,12 @@ namespace GlobalIdentityService.Services
             }
             catch (DbUpdateException ex) when (DatabaseErrors.IsUniqueViolation(ex, "ux_users_username_lower"))
             {
-                throw new AlreadyExistsException(ResourceName, [("username", createUserRequest.Username)], ex);
+                throw new AlreadyExistsException(ResourceName, [("Username", createUserRequest.Username)], ex);
                 //_userSecurityAuditService.AddRecord()
             }
             catch (DbUpdateException ex) when (DatabaseErrors.IsUniqueViolation(ex, "ux_users_email_lower"))
             {
-                throw new AlreadyExistsException(ResourceName, [("email", createUserRequest.Email)], ex);
+                throw new AlreadyExistsException(ResourceName, [("Email", createUserRequest.Email)], ex);
                 //_userSecurityAuditService.AddRecord()
             }
 
@@ -114,7 +121,7 @@ namespace GlobalIdentityService.Services
             _logger.LogDebug("Starting user patching for user {id}", id);
 
             if(patchUserRequest.Username is null && patchUserRequest.Bio is null && patchUserRequest.DisplayName is null)
-                throw new ValidationException("request", "At least one field must be provided");
+                throw new ValidationException("Request", "At least one field must be provided");
 
             patchUserRequest.Username.ValidateNotEmpty();
 
@@ -153,7 +160,7 @@ namespace GlobalIdentityService.Services
             catch (DbUpdateException ex) when (DatabaseErrors.IsUniqueViolation(ex, "uq_users_username") ||
                 DatabaseErrors.IsUniqueViolation(ex, "ux_users_username_lower"))
             {
-                throw new AlreadyExistsException(ResourceName, [("username", user.Username)], ex);
+                throw new AlreadyExistsException(ResourceName, [("Username", user.Username)], ex);
                 //_userSecurityAuditService.AddRecord()
             }
             //_userSecurityAuditService.AddRecord()

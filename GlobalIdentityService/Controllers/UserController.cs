@@ -1,4 +1,5 @@
-﻿using GlobalIdentityService.Dto;
+﻿using GlobalIdentityService.Authorization;
+using GlobalIdentityService.Dto;
 using GlobalIdentityService.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -24,6 +25,7 @@ namespace GlobalIdentityService.Controllers
         [SwaggerResponse(201, "User created successfully", typeof(long))]
         [SwaggerResponse(400, "Validation error", typeof(ProblemDetails))]
         [SwaggerResponse(409, "Username or email already exists", typeof(ProblemDetails))]
+        [AllowAnonymous]
         [HttpPost]
         public async Task<IActionResult> CreateUser([FromBody] CreateUserRequest createUserRequest, CancellationToken cancellationToken)
         {
@@ -37,7 +39,7 @@ namespace GlobalIdentityService.Controllers
         [SwaggerResponse(201, "User patched successfully", typeof(long))]
         [SwaggerResponse(400, "Validation error", typeof(ProblemDetails))]
         [SwaggerResponse(409, "Username or email already exists", typeof(ProblemDetails))]
-        [Authorize]
+        [RequirePrivilege(Privileges.ManageUsers, AllowSelf = true)]
         [HttpPatch, Route("{id:long}")]
         public async Task<IActionResult> PatchUser([FromRoute] long id, [FromBody] PatchUserRequest patchUserRequest,
             CancellationToken cancellationToken)
