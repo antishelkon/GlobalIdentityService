@@ -6,11 +6,12 @@ namespace GlobalIdentityService.Dto
     {
     }
     public record CreateOAuthClientRequest(
-    string ClientId,
-    string DisplayName,
-    bool IsConfidential,
-    IReadOnlyList<string> RedirectUris,
-    bool AllowRefreshToken = true);
+        string ClientId,
+        string DisplayName,
+        bool IsConfidential,
+        IReadOnlyList<string> RedirectUris,
+        bool AllowRefreshToken = true,
+        bool IsTrusted = false);
 
     public record PatchOAuthClientRequest(
         string? DisplayName = null,

@@ -40,7 +40,7 @@ namespace GlobalIdentityService.Services
             await _applicationService.GetByIdAsync(applicationId, cancellationToken);
 
             Privilege privilege = new Privilege() { 
-                Name = createPrivilegeRequest.Name.ToUpper(),
+                Name = createPrivilegeRequest.Name,
                 ApplicationId = applicationId,
                 Description = createPrivilegeRequest.Description?.Trim(),
             };
@@ -71,7 +71,7 @@ namespace GlobalIdentityService.Services
             patchPrivilegeRequest.Description?.ValidateLength(0, 256);
 
             if (patchPrivilegeRequest.Name is null && patchPrivilegeRequest.Description is null)
-                throw new ValidationException("request", "At least one field must be provided");
+                throw new ValidationException("Request", "At least one field must be provided");
 
             Privilege privilege = await GetPrivilegeByIdAsync(id, applicationId, cancellationToken);
 

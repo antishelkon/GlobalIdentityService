@@ -253,7 +253,7 @@ public partial class IdentityDbContext : DbContext
             entity.Property(e => e.LastLoginAt).HasColumnName("last_login_at");
             entity.Property(e => e.PasswordHash).HasColumnName("password_hash");
             entity.Property(e => e.Status)
-                .HasDefaultValueSql("'active'::text")
+                .HasDefaultValueSql("'Active'::text")
                 .HasColumnName("status");
             entity.Property(e => e.UpdatedAt)
                 .HasDefaultValueSql("now()")

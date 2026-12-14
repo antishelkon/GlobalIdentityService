@@ -6,12 +6,14 @@ using GlobalIdentityService.Models;
 using GlobalIdentityService.Services;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.OpenApi;
 using OpenIddict.Abstractions;
 using OpenIddict.Validation.AspNetCore;
+using System.Net;
 
 namespace GlobalIdentityService
 {
@@ -113,6 +115,11 @@ namespace GlobalIdentityService
                 options.UseEntityFrameworkCore().UseDbContext<OpenIddictDbContext>();
             }).AddServer(options =>
             {
+                if (!builder.Environment.IsDevelopment())
+                {
+                    options.SetIssuer(new Uri("https://identity.antishelkon.ru/"));
+                }
+
                 options.SetAuthorizationEndpointUris("connect/authorize");
                 options.SetTokenEndpointUris("connect/token");
 
@@ -145,10 +152,28 @@ namespace GlobalIdentityService
                 options.UseAspNetCore();
             });
 
+            if (!builder.Environment.IsDevelopment())
+            {
+                var proxyAddresses = await Dns.GetHostAddressesAsync("nginx-proxy");
+
+                services.Configure<ForwardedHeadersOptions>(options =>
+                {
+                    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+
+                    options.ForwardLimit = 1;
+
+                    foreach (var address in proxyAddresses)
+                        options.KnownProxies.Add(address);
+                });
+            }
+
             var app = builder.Build();
 
-            //Наверное стоит убрать на проде
-            await OpenIddictSeeder.SeedAsync(app.Services);
+            if (!app.Environment.IsDevelopment())
+                app.UseForwardedHeaders();
+
+            if (app.Environment.IsDevelopment())
+                await OpenIddictSeeder.SeedAsync(app.Services);
 
             app.UseExceptionHandler();
             app.UseStatusCodePages();
@@ -162,7 +187,7 @@ namespace GlobalIdentityService
             app.UseSwagger();
             app.UseSwaggerUI(options =>
             {
-                options.OAuthClientId("identity-swagger");
+                options.OAuthClientId(app.Environment.IsDevelopment() ? "identity-swagger" : "identity-swagger-prod");
                 options.OAuthAppName("Antishelkon Identity");
                 options.OAuthUsePkce();
                 options.OAuthScopes("openid", "identity_api", "offline_access");

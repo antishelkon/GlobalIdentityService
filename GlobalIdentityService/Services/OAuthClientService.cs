@@ -1,4 +1,4 @@
-﻿using System.Security.Cryptography;
+﻿using GlobalIdentityService.Configuration;
 using GlobalIdentityService.Data;
 using GlobalIdentityService.Dto;
 using GlobalIdentityService.Exceptions;
@@ -6,13 +6,14 @@ using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using OpenIddict.Abstractions;
+using System.Security.Cryptography;
 using static OpenIddict.Abstractions.OpenIddictConstants;
 using ClientEntity = OpenIddict.EntityFrameworkCore.Models.OpenIddictEntityFrameworkCoreApplication;
 
 namespace GlobalIdentityService.Services;
 
 public sealed class OAuthClientService(IOpenIddictApplicationManager manager, ApplicationService applications,
-    OpenIddictDbContext db, ILogger<OAuthClientService> logger)
+    OpenIddictDbContext db, ILogger<OAuthClientService> logger, IReadOnlyDictionary<string, OAuthApi> apis)
 {
     private const string Resource = "OAuthClient";
 
@@ -34,6 +35,9 @@ public sealed class OAuthClientService(IOpenIddictApplicationManager manager, Ap
         if (!application.Enabled)
             throw new ValidationException("Application", "Application is disabled.");
 
+        if (!apis.TryGetValue(application.Code, out var api))
+            throw new ValidationException("applicationId", "OAuth API configuration not found.");
+
         if (await manager.FindByClientIdAsync(clientId, cancellationToken) is not null)
             throw DuplicateException(clientId);
 
@@ -44,6 +48,7 @@ public sealed class OAuthClientService(IOpenIddictApplicationManager manager, Ap
             DisplayName = name,
             ClientType = request.IsConfidential ? ClientTypes.Confidential : ClientTypes.Public,
             ClientSecret = secret,
+            ConsentType = request.IsTrusted ? ConsentTypes.Implicit : ConsentTypes.Explicit,
             Permissions =
             {
                 Permissions.Endpoints.Authorization,
@@ -52,6 +57,7 @@ public sealed class OAuthClientService(IOpenIddictApplicationManager manager, Ap
                 Permissions.ResponseTypes.Code
             }
         };
+        descriptor.Permissions.Add(Permissions.Prefixes.Scope + api.Scope);
 
         descriptor.RedirectUris.UnionWith(redirects);
         if (request.AllowRefreshToken)

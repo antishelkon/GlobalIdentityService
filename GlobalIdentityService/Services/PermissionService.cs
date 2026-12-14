@@ -3,32 +3,35 @@ using Microsoft.EntityFrameworkCore;
 
 namespace GlobalIdentityService.Services
 {
-    public class PermissionService
+    public class PermissionService(IdentityDbContext identityDbContext)
     {
-        private readonly IdentityDbContext _identityDbContext;
-
-        public PermissionService(IdentityDbContext identityDbContext)
+        private IQueryable<string> GetPrivilegesQuery(long userId, string applicationCode)
         {
-            _identityDbContext = identityDbContext;
-        }
-
-        public async Task<IReadOnlyList<string>> GetPrivilegesAsync(long userId, string applicationCode, CancellationToken cancellationToken)
-        {
-            return await _identityDbContext.UserRoles
-                .Where(ur => ur.UserId == userId
-                    && ur.Role.Application.Code == applicationCode
-                    && ur.Role.Application.Enabled
-                    && ur.User.Status == "active")
+            return identityDbContext.UserRoles
+                .Where(ur =>
+                    ur.UserId == userId &&
+                    ur.Role.Application.Code == applicationCode &&
+                    ur.Role.Application.Enabled &&
+                    ur.User.Status == "Active")
                 .SelectMany(ur => ur.Role.RolePrivileges)
-                .Where(rp => rp.Privilege.ApplicationId == rp.Role.ApplicationId)
-                .Select(rp => rp.Privilege.Name)
-                .Distinct()
-                .ToListAsync(cancellationToken);
+                .Where(rp =>
+                    rp.Privilege.ApplicationId == rp.Role.ApplicationId)
+                .Select(rp => rp.Privilege.Name);
         }
-        public async Task<bool> HasPrivilegeAsync(long userId, string applicationCode, string privilegeName, CancellationToken cancellationToken)
+
+        public async Task<IReadOnlyList<string>> GetPrivilegesAsync(long userId, string applicationCode,
+            CancellationToken cancellationToken)
         {
-            var priv = await GetPrivilegesAsync(userId, applicationCode, cancellationToken);
-            return priv.Any(p => p == privilegeName);
+            return await GetPrivilegesQuery(userId, applicationCode).Distinct().ToListAsync(cancellationToken);
+        }
+
+        public async Task<bool> HasPrivilegeAsync(long userId, string applicationCode,
+            string privilegeName, CancellationToken cancellationToken)
+        {
+            var normalizedName = privilegeName.ToLowerInvariant();
+
+            return await GetPrivilegesQuery(userId, applicationCode)
+                .AnyAsync(p => p.ToLower() == normalizedName, cancellationToken);
         }
     }
 }

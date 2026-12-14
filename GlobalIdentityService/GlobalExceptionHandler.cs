@@ -36,6 +36,10 @@ namespace GlobalIdentityService
                     await HandleOAuthExceptionAsync(httpContext, (OAuthException)exception);
                     return true;
 
+                case NotFoundException:
+                    await HandleNotFoundExceptionAsync(httpContext, (NotFoundException)exception, cancellationToken);
+                    return true;
+
                 default:
                     return false;
             }
@@ -99,6 +103,24 @@ namespace GlobalIdentityService
             properties.Items[OpenIddictServerAspNetCoreConstants.Properties.ErrorDescription] = exception.Message;
 
             await httpContext.ForbidAsync(OpenIddictServerAspNetCoreDefaults.AuthenticationScheme, properties);
+        }
+
+        private async Task HandleNotFoundExceptionAsync(HttpContext httpContext, NotFoundException exception, CancellationToken cancellationToken)
+        {
+            httpContext.Response.StatusCode = StatusCodes.Status404NotFound;
+
+            var problem = new ProblemDetails
+            {
+                Title = $"{exception.Resource} not found",
+                Status = StatusCodes.Status404NotFound,
+                Detail = $"No {exception.Resource} found with the specified {exception.FieldName}."
+            };
+
+            problem.Extensions["resource"] = exception.Resource;
+            problem.Extensions["field"] = exception.FieldName;
+            problem.Extensions["traceId"] = httpContext.TraceIdentifier;
+
+            await httpContext.Response.WriteAsJsonAsync(problem, options: null, contentType: "application/problem+json", cancellationToken: cancellationToken);
         }
     }
 }
